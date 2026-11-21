@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>前往登入</title></head><body>
+<p><a id="entry" href="https://bibliotheca-backend.bibliotheca-cloudflare.workers.dev/">前往 Google 帳號驗證</a></p>
+<script>
+(() => {
+  const destination = new URL('https://bibliotheca-backend.bibliotheca-cloudflare.workers.dev/');
+  const current = new URL(location.href);
+  const name = current.pathname.replace(/^\/bibliotheca\//, '').replace(/\.html$/, '');
+  const routes = ['go','files','viewer','access','download','privacy','terms','manage'];
+  if (routes.includes(name)) destination.pathname = '/' + name + '.html';
+  if (!current.searchParams.has('login_callback')) {
+    for (const key of ['book','bookId','folder','action','asset','ticket','part','return']) {
+      if (current.searchParams.has(key)) destination.searchParams.set(key, current.searchParams.get(key));
+    }
+    if (/^#[\w-]{1,70}$/.test(current.hash)) destination.hash = current.hash;
+  }
+  const link = document.getElementById('entry');
+  link.href = destination.href;
+  let session;
+  try {
+    const key = 'bibliotheca-cloudflare-session-v1';
+    session = JSON.parse(localStorage.getItem(key) || sessionStorage.getItem(key) || 'null');
+  } catch {}
+  if (location.origin !== 'https://yao98r.github.io' || !/^\/bibliotheca\//.test(current.pathname) ||
+      !session || !/^[\w-]{43}$/.test(session.token) || !(session.expiresAt > Date.now() / 1000)) {
+    location.replace(destination.href);
+    return;
+  }
+  // Strip book identifiers before sending the verified legacy path as the referer.
+  history.replaceState(null, '', '/bibliotheca/');
+  document.querySelector('meta[name=referrer]').content = 'unsafe-url';
+  const form = document.createElement('form');
+  form.method = 'POST';
+  form.action = 'https://bibliotheca-backend.bibliotheca-cloudflare.workers.dev/auth/legacy-session';
+  for (const [key, value] of Object.entries({token: session.token, next: destination.pathname + destination.search + destination.hash})) {
+    const input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = key;
+    input.value = value;
+    form.append(input);
+  }
+  document.body.append(form);
+  form.submit();
+})();
+</script></body></html>
