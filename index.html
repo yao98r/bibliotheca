@@ -2,8 +2,15 @@
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
-<title>前往登入</title></head><body>
-<p><a id="entry" href="https://bibliotheca-backend.bibliotheca-cloudflare.workers.dev/">前往 Google 帳號驗證</a></p>
+<title>天眼書庫｜選擇入口</title>
+<style>
+:root{color-scheme:light;font:18px/1.6 system-ui,sans-serif;color:#302820;background:#f5ebd8}
+body{max-width:32rem;margin:clamp(3rem,15vh,8rem) auto;padding:0 1.25rem}
+main{padding:clamp(1.4rem,5vw,2.5rem);background:#fffaf0;border:1px solid #d8c4a4;border-radius:.7rem}
+h1{margin:0 0 1rem;font:600 2rem/1.3 Georgia,serif}
+nav{display:flex;flex-wrap:wrap;gap:.8rem}a{display:inline-block;padding:.6rem 1rem;color:#543921;border:1px solid #876847;border-radius:.4rem;text-decoration:none}#entry{background:#594027;color:white}a:focus-visible{outline:3px solid #176e78;outline-offset:3px}
+</style></head><body><main><h1>天眼書庫</h1>
+<nav aria-label="選擇書庫入口"><a id="entry" href="https://bibliotheca-backend.bibliotheca-cloudflare.workers.dev/">進入正式站</a><a href="https://bibliotheca-parallel.tsea-6580.chatgpt.site/" rel="noreferrer">備用網站（私人）</a></nav></main>
 <script>
 (() => {
   const destination = new URL('https://bibliotheca-backend.bibliotheca-cloudflare.workers.dev/');
@@ -19,30 +26,39 @@
   }
   const link = document.getElementById('entry');
   link.href = destination.href;
-  let session;
-  try {
-    const key = 'bibliotheca-cloudflare-session-v1';
-    session = JSON.parse(localStorage.getItem(key) || sessionStorage.getItem(key) || 'null');
-  } catch {}
-  if (location.origin !== 'https://yao98r.github.io' || !/^\/bibliotheca\//.test(current.pathname) ||
-      !session || !/^[\w-]{43}$/.test(session.token) || !(session.expiresAt > Date.now() / 1000)) {
-    location.replace(destination.href);
-    return;
+  function enterPrimary(event) {
+    let session;
+    try {
+      const key = 'bibliotheca-cloudflare-session-v1';
+      session = JSON.parse(localStorage.getItem(key) || sessionStorage.getItem(key) || 'null');
+    } catch {}
+    if (location.origin !== 'https://yao98r.github.io' || !/^\/bibliotheca\//.test(current.pathname) ||
+        !session || !/^[\w-]{43}$/.test(session.token) || !(session.expiresAt > Date.now() / 1000)) {
+      if (!event) location.replace(destination.href);
+      return;
+    }
+    if (event) event.preventDefault();
+    // Strip book identifiers before sending the verified legacy path as the referer.
+    history.replaceState(null, '', '/bibliotheca/');
+    document.querySelector('meta[name=referrer]').content = 'unsafe-url';
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = 'https://bibliotheca-backend.bibliotheca-cloudflare.workers.dev/auth/legacy-session';
+    for (const [key, value] of Object.entries({token: session.token, next: destination.pathname + destination.search + destination.hash})) {
+      const input = document.createElement('input');
+      input.type = 'hidden';
+      input.name = key;
+      input.value = value;
+      form.append(input);
+    }
+    document.body.append(form);
+    form.submit();
   }
-  // Strip book identifiers before sending the verified legacy path as the referer.
-  history.replaceState(null, '', '/bibliotheca/');
-  document.querySelector('meta[name=referrer]').content = 'unsafe-url';
-  const form = document.createElement('form');
-  form.method = 'POST';
-  form.action = 'https://bibliotheca-backend.bibliotheca-cloudflare.workers.dev/auth/legacy-session';
-  for (const [key, value] of Object.entries({token: session.token, next: destination.pathname + destination.search + destination.hash})) {
-    const input = document.createElement('input');
-    input.type = 'hidden';
-    input.name = key;
-    input.value = value;
-    form.append(input);
+  const hasDestination = ['book','bookId','folder','action','asset','ticket','part','return','login_callback'].some(key => current.searchParams.has(key));
+  if ((name === '' || name === 'index') && !current.hash && !hasDestination) {
+    link.addEventListener('click', enterPrimary);
+  } else {
+    enterPrimary();
   }
-  document.body.append(form);
-  form.submit();
 })();
 </script></body></html>
